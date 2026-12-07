@@ -72,7 +72,7 @@ async function body(req) {
 const intakeFormat =
   '반드시 JSON 객체를 반환한다. profile은 [가명, "나이 · 직업", 호소 주제, 1회기 첫 발화, 생활 맥락, 2회기 시작 발화] 문자열 6개. rows는 [항목명, 내용] 쌍의 배열. 성명/직업·소속/내방 경위/주호소/증상 및 경과/위험성 선별/이전 상담/복용 약물/상담 기대/접수자 소견을 포함한다. profile과 rows는 동일 인물이어야 한다.';
 // 피드백 공통 규칙(config/feedback-rules.md). 요청마다 새로 읽으므로 저장만 하면 바로 반영된다.
-const feedbackKinds = new Set(["feedback", "theory"]);
+const feedbackKinds = new Set(["feedback", "theory", "hypothesis"]);
 const feedbackRules = async () =>
   "\n\n" +
   (await readFile(new URL("./config/feedback-rules.md", import.meta.url), "utf8")).trim();
@@ -216,17 +216,20 @@ async function reviewCaseRetry(context) {
 // 파일을 고치고 저장하면 서버 재시작 없이 바로 반영된다. 아래 형식 지시는 화면이 읽을 수 있도록 서버가 덧붙인다.
 const microFormat = {
   clients:
-    '\n\n[출력 형식 — 반드시 지킬 것]\n서로 다른 가상 내담자 정확히 3명을 JSON 객체로만 반환한다: {"clients":[{"name":"가명","gender":"남 또는 여","profile":"나이 · 직업","topic":"호소 주제 한 줄","client_first":"내담자가 먼저 꺼내는 말","counselor":"상담자의 반응","client_second":"내담자가 이어서 하는 말"}]}. gender는 "남" 또는 "여" 한 글자이고 가명·직업·발화 내용과 일치해야 한다. client_first와 client_second는 반드시 내담자 본인이 자기 경험을 1인칭으로 말하는 문장이고, 상담자에게 질문하거나 상담자처럼 묻지 않는다. counselor는 상담자의 말로 2~3문장이다. 수련생은 client_second 다음에 상담자로서 skill 기법으로 응답하게 되므로, 수련생이 할 말을 client_second에 미리 쓰지 않는다. 화자 이름표("내담자:", "상담자:")는 쓰지 않는다. avoid에 있는 인물·주제와 겹치지 않게 한다.',
+    '\n\n[출력 형식 — 반드시 지킬 것]\n서로 다른 가상 내담자 정확히 3명을 JSON 객체로만 반환한다: {"clients":[{"name":"가명","gender":"남 또는 여","profile":"나이 · 직업","topic":"호소 주제 한 줄","client_first":"내담자가 먼저 꺼내는 말","counselor":"상담자의 반응","client_second":"내담자가 이어서 하는 말"}]}. gender는 "남" 또는 "여" 한 글자이고 가명·직업·발화 내용과 일치해야 한다. client_first와 client_second는 반드시 내담자 본인이 자기 경험을 1인칭으로 말하는 문장이고, 상담자에게 질문하거나 상담자처럼 묻지 않는다. counselor는 실제 상담자가 말하듯 짧고 자연스러운 1~2문장이다. 수련생은 client_second 다음에 상담자로서 skill 기법으로 응답하게 되므로, 수련생이 할 말을 client_second에 미리 쓰지 않는다. 화자 이름표("내담자:", "상담자:")는 쓰지 않는다. avoid에 있는 인물·주제와 겹치지 않게 한다.',
   feedback:
     '\n\n[출력 형식 — 반드시 지킬 것]\nJSON 객체로만 반환한다: {"summary":"총평","checks":[{"item":"criteria 항목 문장 그대로","result":"충족 | 부분 충족 | 미충족","comment":"근거 한 문장"}],"examples":[{"scene":"다른 가상 내담자 소개와 마지막 발화","answer":"그 장면의 모범 답안","reason":"충족한 항목과 따라 해 볼 점"},{"scene":"또 다른 가상 내담자 장면","answer":"그 장면의 모범 답안","reason":"충족한 항목과 따라 해 볼 점"}],"emotions":[{"word":"모범 장면의 감정 단어","meaning":"그 장면에서의 뜻"}]}. checks는 criteria의 모든 항목을 같은 순서로 하나씩, result는 "충족", "부분 충족", "미충족" 중 하나. examples는 정확히 2개이고 둘 다 현재 내담자와 다른 장면이다. 현재 장면에 대한 정답이나 수련생 답변을 고친 문장은 어디에도 쓰지 않는다. emotions는 1개 이상. 입력의 answer가 평가할 수련생의 답변이고, checked는 수련생이 스스로 체크한 체크리스트 항목이다.',
   case:
     '\n\n[출력 형식 — 반드시 지킬 것]\nJSON 객체로만 반환한다: {"gender":"남 또는 여","profile":["가명","나이 · 직업","호소 주제 한 줄","1회기 첫 발화","생활 맥락","2회기 시작 발화"],"rows":[["항목명","내용"]]}. gender는 "남" 또는 "여" 한 글자이고 가명·직업·기록 내용과 일치해야 한다. profile은 정확히 문자열 6개이고 두 번째는 "29세 · 회사원(마케팅팀)"처럼 나이와 직업을 " · "로 잇는다. rows는 [항목명, 내용] 쌍의 배열로 성명 / 직업·소속 / 내방 경위 / 주호소 (내담자 표현) / 증상 및 경과 / 성장 배경·가족 / 강점·지지 자원 / 위험성 선별 / 이전 상담 / 복용 약물 / 상담 기대 / 접수자 소견을 이 순서로 모두 포함한다. profile의 발화에는 따옴표를 붙이지 않는다. 성명 칸에는 "박지민 (가명) · 여 · 20세"처럼 이름 뒤에 "(가명)"이라는 글자를 그대로 붙이고 성별과 나이를 잇는다. profile과 rows는 같은 인물이어야 한다.',
+  hypothesis:
+    '\n\n[출력 형식 — 반드시 지킬 것]\nJSON 객체로만 반환한다. 마크다운 기호(#, *, **)는 쓰지 않는다.\n{"summary":"한두 문장 총평","intake":{"good":"접수 기록에서 잘 활용한 단서와 근거 한두 문장","missed":"접수 기록에서 더 살펴볼 단서를 스스로 찾게 하는 질문 한 문장"},"fiveP":[{"item":"5P 항목 이름 그대로","level":"충분 또는 보완 필요","comment":"수련생 글을 짧게 인용한 근거 한 문장"}],"hypothesis":{"strength":"가설에서 잘한 점 한 문장(인용 포함)","improve":"가설에서 보완할 점 한 문장","question":"스스로 답을 찾게 하는 점검 질문 하나"},"next":["2회기에서 내담자에게 확인하거나 더 탐색해 볼 주제(상담자가 할 말을 대신 쓰지 않음)"]}\nfiveP는 입력의 다섯 항목을 같은 순서로 모두 담는다. next는 2~3개. 모든 칸을 짧게 쓴다.',
 };
 // 프롬프트 파일. 참고 사례(reference-cases.md)는 인물을 만드는 두 프롬프트 뒤에 자동으로 붙는다.
 const promptFile = {
   clients: "micro-clients.md",
   feedback: "micro-feedback.md",
   case: "case-intake.md",
+  hypothesis: "hypothesis-feedback.md",
 };
 const withReference = new Set(["clients", "case"]);
 function checkCase(text) {
@@ -281,7 +284,7 @@ function toTurns(data) {
     c.turns = [clean(c.client_first), clean(c.counselor), clean(c.client_second)];
     if (soundsLikeCounselor(c.turns[0]) || soundsLikeCounselor(c.turns[2]))
       throw Error("내담자 발화가 상담자 질문처럼 생성됨: " + c.turns[2]);
-    if (c.turns[1].length < 20) throw Error("상담자 반응이 너무 짧음");
+    if (c.turns[1].length < 8) throw Error("상담자 반응이 너무 짧음");
     delete c.client_first;
     delete c.counselor;
     delete c.client_second;
@@ -363,10 +366,86 @@ function voiceBrief(ctx = {}) {
         "[이전 회기 대화 · " + (Number(h?.session) || "") + "회기]\n" + talk(h?.chat),
     ),
     "[이번 회기] " + (Number(ctx.session) || 2) + "회기",
-    "[이번 회기 시작 발화]\n" + s(p[5]),
+    "[이번 회기 시작 발화]\n" +
+      (Number(ctx.session) === 1
+        ? s(p[3])
+        : Number(ctx.session) === 3
+          ? "저번에 나눴던 이야기를 오늘 조금 더 해 보고 싶어요."
+          : s(p[5])),
     "[이번 회기 대화]\n" + (talk(ctx.chat) || "(아직 없음)"),
   ];
   return parts.join("\n\n");
+}
+// 1·3회기 문자 대화: 상담자(수련생)의 말에 내담자가 OpenAI로 답한다.
+// 프롬프트는 config/text-client.md 이고 요청마다 새로 읽으므로 저장만 하면 바로 반영된다.
+async function textClient(context, client) {
+  const persona =
+    Number.isInteger(client) && typeof personas[client] === "string"
+      ? personas[client].trim()
+      : "";
+  const prompt = (
+    await readFile(new URL("./config/text-client.md", import.meta.url), "utf8")
+  ).trim();
+  const response = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    signal: AbortSignal.timeout(60000),
+    headers: {
+      Authorization: "Bearer " + process.env.OPENAI_API_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model:
+        process.env.OPENAI_DIALOGUE_MODEL ||
+        process.env.OPENAI_FEEDBACK_MODEL ||
+        "gpt-4.1-mini",
+      store: false,
+      instructions:
+        prompt +
+        (persona ? "\n\n[추가 페르소나]\n" + persona : "") +
+        "\n\n" +
+        voiceBrief(context),
+      input:
+        "상담자가 방금 한 말: " +
+        String(context?.reply || "").slice(0, 2000) +
+        "\n\n이 말에 내담자로서 대답하세요. 내담자의 말만 쓰세요.",
+    }),
+  });
+  if (!response.ok)
+    throw Error(
+      "OpenAI dialogue " +
+        response.status +
+        " " +
+        ((await response.json().catch(() => null))?.error?.message || ""),
+    );
+  const data = await response.json();
+  const text = (
+    data.output
+      ?.flatMap((i) => i.content || [])
+      .filter((p) => p.type === "output_text")
+      .map((p) => p.text)
+      .join("") || ""
+  )
+    .trim()
+    .replace(/^(내담자|나\(내담자\)|[가-힣]{2,4})\s*[:：]\s*/, "")
+    .replace(/^["“]+|["”]+$/g, "");
+  if (!text) throw Error("OpenAI empty response");
+  return text;
+}
+// 1회기 가설 피드백 형식 확인.
+function checkHypothesis(text) {
+  const d = JSON.parse(text),
+    str = (v) => typeof v === "string" && v.trim();
+  if (
+    !str(d.summary) ||
+    !str(d?.intake?.good) ||
+    !Array.isArray(d.fiveP) ||
+    !d.fiveP.every((f) => f && str(f.item) && str(f.comment)) ||
+    !str(d?.hypothesis?.strength) ||
+    !str(d?.hypothesis?.improve) ||
+    !Array.isArray(d.next)
+  )
+    throw Error("가설 피드백 형식 오류");
+  return JSON.stringify(d);
 }
 // 성별에 맞는 목소리. .env의 OPENAI_VOICE_FEMALE / OPENAI_VOICE_MALE 로 바꿀 수 있다.
 const voiceFor = (g) =>
@@ -465,7 +544,18 @@ const server = http.createServer(async (req, res) => {
                 )
               : b.kind === "case"
                 ? await withRetry("case", b.context, checkCase)
-                : await microCall(b.kind, b.context),
+                : b.kind === "hypothesis"
+                  ? await withRetry("hypothesis", b.context, checkHypothesis)
+                  : await microCall(b.kind, b.context),
+        });
+      if (
+        path === "/api/dialogue" &&
+        process.env.OPENAI_API_KEY &&
+        typeof b.context?.reply === "string" &&
+        b.context.reply.trim()
+      )
+        return send(res, 200, {
+          text: await textClient(b.context, b.client),
         });
       if (
         path === "/api/practice" &&

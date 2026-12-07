@@ -823,11 +823,20 @@ textarea {
 .intake-sheet td,
 .signed span {
   white-space: pre-line;
-  color: #354c69;
-  font-family: "Nanum Pen Script", "Batang", serif;
-  font-size: clamp(1.22rem, 2.3vw, 1.38rem);
+  color: #2f3f55;
+  /* 가독성을 위해 손글씨 대신 본문 고딕체를 쓴다. */
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  font-size: 15.5px;
   font-weight: 400;
-  line-height: 1.35;
+  line-height: 1.7;
+  letter-spacing: -0.2px;
+  word-break: keep-all;
+}
+.intake-sheet th {
+  color: #3e3833;
+  font-weight: 700;
+  vertical-align: top;
+  word-break: keep-all;
 }
 .signed {
   margin-top: 16px;
@@ -1614,4 +1623,27 @@ ol.fb-qs li::before {
   .fb-part {
     padding: 16px 14px;
   }
+}
+/* 라이브 대화 20분 타이머 */
+.live-timer {
+  display: inline-block;
+  margin: 10px 0 4px;
+  padding: 5px 12px;
+  border: 1px solid #b9ad9c;
+  border-radius: 999px;
+  background: #fffdf5;
+  color: #4c4038;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.live-timer.warn {
+  border-color: #d98578;
+  background: #fbe6e1;
+  color: #a2463a;
+  font-weight: 700;
+}
+/* 내담자가 답을 고르는 중 */
+.bubble.typing {
+  opacity: 0.65;
+  font-style: italic;
 }

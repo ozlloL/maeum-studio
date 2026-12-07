@@ -604,6 +604,22 @@
       );
     return jsonReply((await r.json()).text);
   }
+  // 1·3회기 문자 대화: OpenAI 내담자 응답 (서버의 config/text-client.md 프롬프트 사용)
+  async function askDialogue(context) {
+    const r = await fetch("/api/dialogue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ client: ci, context }),
+    });
+    if (!r.ok)
+      throw Error(
+        "내담자 응답을 받지 못했어요. 보낸 말은 입력창에 남겨 두었어요. 다시 보내 주세요.",
+      );
+    const text = (await r.json()).text;
+    if (typeof text !== "string" || !text.trim())
+      throw Error("내담자 응답이 비어 있어요. 다시 보내 주세요.");
+    return text.trim();
+  }
   function validClients(d) {
     const str = (v) => typeof v === "string" && v.trim();
     return (
@@ -1295,7 +1311,55 @@
       });
     }
   }
+  // 라이브(음성) 대화는 한 회기에 20분까지. 연결을 끊었다 다시 들어와도 남은 시간이 이어진다.
+  const LIVE_LIMIT = 20 * 60 * 1000;
+  let voiceCase = null,
+    voiceStart = 0;
+  const liveLeft = (c) =>
+    Math.max(
+      0,
+      LIVE_LIMIT -
+        (c?.liveUsed || 0) -
+        (voiceCase === c && voiceStart ? Date.now() - voiceStart : 0),
+    );
+  const clock = (ms) => {
+    const s = Math.ceil(ms / 1000);
+    return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  };
+  const liveTimer = (c) => {
+    const left = liveLeft(c);
+    return (
+      '<span class="live-timer' +
+      (left <= 2 * 60 * 1000 ? " warn" : "") +
+      '" id="live-timer" role="timer">⏱ 남은 시간 ' +
+      clock(left) +
+      " / 20:00</span>"
+    );
+  };
+  setInterval(() => {
+    if (!voice || !voiceCase || !voiceStart) return;
+    const left = liveLeft(voiceCase);
+    const t = el("live-timer");
+    if (t) {
+      t.textContent = "⏱ 남은 시간 " + clock(left) + " / 20:00";
+      t.classList.toggle("warn", left <= 2 * 60 * 1000);
+    }
+    if (left <= 0) {
+      endVoice();
+      render();
+      msg("20분이 지나 라이브 대화를 마쳤어요. 다음 단계로 넘어가 주세요.");
+    }
+  }, 1000);
   function endVoice() {
+    if (voiceCase && voiceStart) {
+      voiceCase.liveUsed = Math.min(
+        LIVE_LIMIT,
+        (voiceCase.liveUsed || 0) + (Date.now() - voiceStart),
+      );
+      save();
+    }
+    voiceCase = null;
+    voiceStart = 0;
     channel?.close();
     voice?.close();
     mic?.getTracks().forEach((t) => t.stop());
@@ -1306,6 +1370,10 @@
     if (voice) {
       endVoice();
       render();
+      return;
+    }
+    if (liveLeft(c) <= 0) {
+      msg("이번 회기의 라이브 대화 시간(20분)을 모두 사용했어요.");
       return;
     }
     const stamp = requestId;
@@ -1383,6 +1451,8 @@
       });
       if (!r.ok) throw Error();
       await pc.setRemoteDescription({ type: "answer", sdp: await r.text() });
+      voiceCase = c;
+      voiceStart = Date.now();
       render();
     } catch {
       endVoice();
@@ -1550,6 +1620,75 @@
       part("next", "3", "다음 차시 예고", "3회기에서 이어 갈 것", nextInner)
     );
   }
+  // 1회기 가설 피드백(2회기 시작 전)인지 확인한다.
+  function validHypReview(r) {
+    const str = (v) => typeof v === "string" && v.trim();
+    return (
+      r &&
+      str(r.summary) &&
+      r.intake &&
+      str(r.intake.good) &&
+      Array.isArray(r.fiveP) &&
+      r.hypothesis &&
+      str(r.hypothesis.strength) &&
+      Array.isArray(r.next)
+    );
+  }
+  function hypReviewText(r) {
+    return [
+      "[총평] " + r.summary,
+      "[접수 기록] " + r.intake.good + (r.intake.missed ? " / " + r.intake.missed : ""),
+      ...r.fiveP.map((f) => "- " + f.item + " (" + (f.level || "") + "): " + f.comment),
+      "[가설] " + r.hypothesis.strength + " / " + r.hypothesis.improve,
+      "[2회기에서 살펴볼 것]",
+      ...r.next.map((q) => "- " + q),
+    ].join("\n");
+  }
+  // 1회기 가설 피드백 화면: 접수 기록 활용 / 5P 점검 / 가설 / 2회기 탐색 방향.
+  function hypReviewView(r) {
+    const s = (v) => esc(String(v || ""));
+    const part = (id, num, title, sub, inner) =>
+      '<section class="fb-part fb-' + id + '"><header><span class="fb-num">' + num +
+      "</span><div><h3>" + title + "</h3><small>" + sub + "</small></div></header>" + inner + "</section>";
+    const cat = (cls, title, inner) =>
+      '<div class="fb-cat ' + cls + '"><h4 class="fb-label ' + cls + '">' + title + "</h4>" + inner + "</div>";
+    return (
+      cat("sum", "한눈에 보기", '<p class="fb-summary">' + s(r.summary) + "</p>") +
+      part(
+        "case", "1", "접수 기록 활용", "기록지의 단서를 얼마나 끌어왔는지 돌아봐요",
+        cat("ok", "잘 활용한 단서", "<p>" + s(r.intake.good) + "</p>") +
+          (r.intake.missed
+            ? cat("grow", "더 살펴볼 단서", '<div class="fb-try"><small>스스로 점검해 볼 질문</small>' + s(r.intake.missed) + "</div>")
+            : ""),
+      ) +
+      part(
+        "role", "2", "5P 항목별 점검", "칸에 맞는 내용인지, 근거가 있는지 살펴봐요",
+        '<ul class="fb-list">' +
+          r.fiveP
+            .map((f) => {
+              const ok = !String(f.level || "").includes("보완");
+              return (
+                '<li class="' + (ok ? "ok" : "grow") + '"><b>' + s(f.item) +
+                ' <span class="verdict">' + s(f.level || "") + "</span></b>" +
+                '<span class="fb-evidence">' + s(f.comment) + "</span></li>"
+              );
+            })
+            .join("") +
+          "</ul>",
+      ) +
+      part(
+        "next", "3", "나의 가설", "다섯 요인이 하나의 흐름으로 이어지는지 봐요",
+        cat("ok", "잘한 점", "<p>" + s(r.hypothesis.strength) + "</p>") +
+          (r.hypothesis.improve ? cat("grow", "보완할 점", "<p>" + s(r.hypothesis.improve) + "</p>") : "") +
+          (r.hypothesis.question
+            ? '<div class="fb-try"><small>스스로 점검해 볼 질문</small>' + s(r.hypothesis.question) + "</div>"
+            : "") +
+          (r.next.length
+            ? cat("next", "2회기에서 탐색해 볼 것", '<ol class="fb-qs">' + r.next.map((q) => "<li>" + s(q) + "</li>").join("") + "</ol>")
+            : ""),
+      )
+    );
+  }
   // "사례에 적용할 때 살펴볼 것" 목록.
   const theoryApply = (t) =>
     "<ul>" + t.apply.map((a) => "<li>" + esc(a) + "</li>").join("") + "</ul>";
@@ -1620,10 +1759,12 @@
       esc(p[0]) +
       ' · 내담자</div></div><h3>2회기 · 음성 롤플레잉</h3><p class="muted">' +
       (connected.live
-        ? "마이크를 켜고 상담자로서 먼저 인사를 건네세요."
+        ? "마이크를 켜고 상담자로서 먼저 인사를 건네세요. 라이브 대화는 20분 동안 진행돼요."
         : "OpenAI API 키가 연결되면 이 상담실에서 실시간 음성 대화를 시작할 수 있어요.") +
-      '</p><div class="actions">' +
-      (connected.live
+      "</p>" +
+      (connected.live ? liveTimer(c) : "") +
+      '<div class="actions">' +
+      (connected.live && (voice || liveLeft(c) > 0)
         ? btn("voice", voice ? "음성 연결 종료" : "마이크 켜고 입장")
         : "") +
       btn(
@@ -1679,6 +1820,11 @@
         (connected.live || connected.gemini) &&
         !c.generated &&
         !genFailed.has("intake-" + ci),
+      hypPending =
+        k === "hypfb" &&
+        connected.live &&
+        !validHypReview(c.hypReview) &&
+        !genFailed.has("hyp-" + ci),
       b = intakePending
         ? '<div class="lead" style="--pastel:' +
           skills[ci][2] +
@@ -1714,9 +1860,50 @@
         '<div class="actions">' +
         btn("home", "상담실로 돌아가기", true) +
         (k === "pause" && !justFinished
-          ? btn("resume", n + "회기 시작하기")
+          ? btn(
+              "resume",
+              n === 2 ? "1회기 피드백 받고 2회기 준비하기" : n + "회기 시작하기",
+            )
           : "") +
         "</div>";
+    } else if (k === "hypfb") {
+      // 2회기 시작 전: 접수 기록 활용과 1회기 5P·가설에 대한 피드백.
+      const mine =
+        '<details class="fb-recall"><summary>접수 기록과 내가 쓴 5P·가설 다시 보기</summary>' +
+        intakeSheet(p, ci) +
+        ps
+          .map((q, i) => "<h4>" + q + '</h4><p class="soft">' + esc(c.p[i] || "") + "</p>")
+          .join("") +
+        '<h4>나의 가설</h4><p class="soft">' +
+        esc(c.hypothesis || "") +
+        "</p></details>";
+      b +=
+        '<div class="fb-head"><span class="smalltag">2회기 시작 전</span><h2>1회기 접수 기록 · 가설 피드백</h2></div>' +
+        mine;
+      if (validHypReview(c.hypReview))
+        b +=
+          hypReviewView(c.hypReview) +
+          '<div class="actions">' +
+          btn("start2", "피드백을 확인했어요 · 2회기 시작하기") +
+          "</div>";
+      else if (hypPending)
+        b += '<p class="muted">접수 기록과 1회기 가설을 살펴보고 있어요…</p>';
+      else
+        b +=
+          '<div class="soft"><b>스스로 점검해 보세요</b><ul>' +
+          [
+            "접수 기록의 내방 경위·증상·접수자 관찰 중 5P에 끌어온 단서는 무엇인가요?",
+            "촉발 요인과 유지 요인이 서로 다른 내용(최근 사건 / 지금 문제를 계속되게 하는 패턴)으로 적혔나요?",
+            "가설이 다섯 요인을 하나의 흐름으로 잇고, ‘~일 수 있다’처럼 잠정적으로 쓰였나요?",
+            "2회기에서 내담자에게 직접 확인해 보고 싶은 것은 무엇인가요?",
+          ]
+            .map((q) => "<li>" + q + "</li>")
+            .join("") +
+          "</ul></div>" +
+          '<div class="actions">' +
+          (connected.live ? btn("retry-hyp", "AI 피드백 다시 받기", true) : "") +
+          btn("start2", "2회기 시작하기") +
+          "</div>";
     } else if (k === "intake" && intakePending) {
       b += '<p class="muted">접수면접 기록지를 만들고 있어요…</p>';
     } else if (k === "intake") {
@@ -1751,11 +1938,15 @@
               "</div>",
           )
           .join("") +
-        field("reply", c.reply || "", "상담자의 반응을 입력하세요.") +
+        (working && c.typing
+          ? '<div class="bubble typing"><b>' + esc(p[0]) + "</b>　…</div>"
+          : "") +
+        field("reply", c.reply || "", "상담자의 반응을 입력하세요. (Enter 전송 · Shift+Enter 줄바꿈)") +
+        (connected.live && (voice || c.liveUsed) ? liveTimer(c) : "") +
         '<div class="actions">' +
         btn("say", "말 건네기") +
-        (connected.live
-          ? btn("voice", voice ? "음성 종료" : "LIVE 음성 대화", true)
+        (connected.live && (voice || liveLeft(c) > 0)
+          ? btn("voice", voice ? "음성 종료" : "LIVE 음성 대화 (20분)", true)
           : "") +
         btn(
           "form",
@@ -1799,7 +1990,13 @@
           intakeSheet(p, ci) +
           "<p>" +
           esc(c.hypothesis) +
-          "</p></details><label>사례개념화 작성" +
+          "</p></details>" +
+          (validHypReview(c.hypReview)
+            ? '<details class="fb-recall"><summary>1회기 가설 피드백 다시 보기</summary>' +
+              hypReviewView(c.hypReview) +
+              "</details>"
+            : "") +
+          "<label>사례개념화 작성" +
           field(
             "theory",
             c.theory,
@@ -1847,13 +2044,15 @@
         btn("close", "2회기 마치기") +
         "</div>";
     }
-    frame(esc(p[0]) + "의 상담실", b, "cases");
+    // 내담자가 매칭되기 전(기록지 생성 중)에는 창 제목을 비워 둔다.
+    frame(intakePending ? "" : esc(p[0]) + "의 상담실", b, "cases");
     const move = (s) => {
       c.step = s;
       save();
       render();
     };
     const first = () => {
+      c.liveUsed = 0;
       c.chat = [
         {
           who: "client",
@@ -1930,46 +2129,136 @@
       save();
       render();
     });
-    on("resume", first);
+    // 2회기는 접수 기록·1회기 가설 피드백을 먼저 보고 시작한다.
+    on("resume", () => (n === 2 ? move("hypfb") : first()));
+    on("start2", first);
+    on("retry-hyp", () => {
+      genFailed.delete("hyp-" + ci);
+      render();
+    });
+    if (hypPending)
+      task(async (current) => {
+        try {
+          const h1 = c.history.find((h) => h.session === 1);
+          const review = await askMicro("hypothesis", {
+            profile: p,
+            intake: intakeRows(p, ci),
+            chat: (h1?.chat || []).slice(-60),
+            fiveP: ps.map((q, i) => [q, c.p[i] || ""]),
+            hypothesis: c.hypothesis || "",
+          });
+          if (!validHypReview(review)) throw Error("bad hypothesis review");
+          c.hypReview = review;
+          if (h1) h1.hypReview = review;
+          archive({
+            type: "case",
+            hypfb: true,
+            slot: ci,
+            img: caseImg(ci),
+            name: p[0],
+            info: p[1],
+            session: 1,
+            lens: "",
+            chat: [],
+            work: [
+              ...ps.map((q, i) => [q, c.p[i] || ""]),
+              ["나의 가설", c.hypothesis || ""],
+            ],
+            note: hypReviewText(review),
+            review: null,
+            hypReview: review,
+          });
+          if (current()) render();
+        } catch (e) {
+          if (!current()) return;
+          genFailed.add("hyp-" + ci);
+          render();
+          msg("가설 피드백을 받지 못했어요. 아래 질문으로 먼저 점검하거나 다시 시도해 주세요.");
+        }
+      });
     on("home", () => go("home"));
     on("voice", () => task(() => startVoice(c, p)));
     watch("reply", c, "reply");
+    if (el("reply"))
+      el("reply").onkeydown = (e) => {
+        // 한글 입력 조합 중의 Enter는 무시한다.
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          el("say")?.click();
+        }
+      };
     on("say", () => {
       const t = c.reply?.trim();
       if (!t) return msg("먼저 내담자에게 건넬 말을 입력해 주세요.");
       task(async (current) => {
         const turns = c.chat.filter((v) => v.who === "me").length;
         const lines = [
-          p[4].split(". ")[0] + " 일 때문에 신경이 쓰여요.",
+          [
+            "공고를 보면 제가 잘할 수 있을지부터 걱정해요.",
+            "부탁을 거절하면 다음부터 저를 빼고 일할 것 같아요.",
+            "친구가 이사한 뒤에 같이 보내는 시간이 줄었어요.",
+            "일정이 겹치는 날이면 제 일을 제일 먼저 미뤄요.",
+            "면접을 보고 나면 친구들 소식을 더 자주 찾아봐요.",
+          ][ci],
           p[5],
           "그때 무슨 생각이 들었는지 조금 더 이야기해 보고 싶어요.",
         ];
-        lines[0] = [
-          "공고를 보면 제가 잘할 수 있을지부터 걱정해요.",
-          "부탁을 거절하면 다음부터 저를 빼고 일할 것 같아요.",
-          "친구가 이사한 뒤에 같이 보내는 시간이 줄었어요.",
-          "일정이 겹치는 날이면 제 일을 제일 먼저 미뤄요.",
-          "면접을 보고 나면 친구들 소식을 더 자주 찾아봐요.",
-        ][ci];
-        let answer = connected.gemini
-          ? await ask("dialogue", {
-              profile: p,
-              intake: c.generated?.rows || intakeNotes[ci],
-              session: n,
-              chat: c.chat.slice(-12),
-              reply: t,
-            })
-          : lines[Math.min(turns, 2)];
-        if (!current()) return;
-        c.chat.push({ who: "me", text: t }, { who: "client", text: answer });
+        // 상담자의 말을 먼저 화면에 올리고, 내담자가 답하는 동안 기다림 표시를 보여 준다.
+        const before = c.chat.slice();
+        c.chat.push({ who: "me", text: t });
         c.reply = "";
+        c.typing = true;
+        save();
+        render();
+        msg("내담자가 답을 고르고 있어요…");
+        let answer;
+        try {
+          answer = connected.live
+            ? await askDialogue({
+                profile: p,
+                gender: c.generated?.gender || intakeNotes[ci][0],
+                intake: intakeRows(p, ci),
+                session: n,
+                history: c.history.map((h) => ({
+                  session: h.session,
+                  chat: h.chat.slice(-60),
+                })),
+                chat: before.slice(-30),
+                reply: t,
+              })
+            : connected.gemini
+              ? await ask("dialogue", {
+                  profile: p,
+                  intake: intakeRows(p, ci),
+                  session: n,
+                  chat: before.slice(-12),
+                  reply: t,
+                })
+              : lines[Math.min(turns, 2)];
+        } catch (e) {
+          // 실패하면 보낸 말을 입력창으로 되돌린다.
+          c.typing = false;
+          if (current()) {
+            c.chat = before;
+            c.reply = t;
+            save();
+            render();
+          }
+          throw e;
+        }
+        c.typing = false;
+        // 화면을 떠났어도 대화 기록에는 내담자의 답을 남긴다.
+        c.chat.push({ who: "client", text: answer });
         c.cue = /불안|걱정|긴장|부담|무서|불편/.test(answer)
           ? "조심스럽게 시선을 내림"
           : /편해|안도|고마|다행/.test(answer)
             ? "얼굴에 옅은 미소가 번짐"
             : "천천히 고개를 끄덕임";
         save();
+        if (!current()) return;
         render();
+        msg("");
+        el("reply")?.focus();
       });
     });
     on("form", () => {
@@ -2220,21 +2509,26 @@
           esc(e.name) +
           " · " +
           e.session +
-          "회기</b><span>" +
+          (e.hypfb ? "회기 가설 피드백" : "회기") +
+          "</b><span>" +
           esc(e.info) +
           (e.lens ? " · " + esc(e.lens) : "") +
           "</span>";
         body =
-          '<details class="arc-sub"><summary>상담 대화 보기 (' +
-          (e.chat || []).length +
-          "개 발화)</summary>" +
-          chatLog(e.chat || [], e.name) +
-          "</details>" +
+          (e.hypfb
+            ? ""
+            : '<details class="arc-sub"><summary>상담 대화 보기 (' +
+              (e.chat || []).length +
+              "개 발화)</summary>" +
+              chatLog(e.chat || [], e.name) +
+              "</details>") +
           (e.work || [])
             .filter(([, v]) => String(v).trim())
             .map(([q, v]) => "<h3>" + esc(q) + '</h3><p class="soft">' + esc(v) + "</p>")
             .join("") +
-          (validTheoryReview(e.review)
+          (validHypReview(e.hypReview)
+            ? "<h3>AI 피드백</h3>" + hypReviewView(e.hypReview)
+            : validTheoryReview(e.review)
             ? "<h3>AI 피드백</h3>" +
               theoryReviewView(e.review, e.lens)
                 .replace(/<nav class="fb-nav"[\s\S]*?<\/nav>/, "")
