@@ -1834,7 +1834,11 @@
           '"><img class="avatar" src="/person' +
           caseImg(ci) +
           '.png" alt=""><div><span class="eyebrow">' +
-          (c.finished === 3 ? "상담 완료" : n + "회기") +
+          (c.finished === 3
+            ? "상담 완료"
+            : k === "hypfb"
+              ? "1회기 피드백"
+              : n + "회기") +
           " · 가상 내담자</span><h1>" +
           esc(p[0]) +
           ' <small class="muted">' +
@@ -1862,7 +1866,7 @@
         (k === "pause" && !justFinished
           ? btn(
               "resume",
-              n === 2 ? "1회기 피드백 받고 2회기 준비하기" : n + "회기 시작하기",
+              n + "회기 시작하기",
             )
           : "") +
         "</div>";
@@ -1878,13 +1882,13 @@
         esc(c.hypothesis || "") +
         "</p></details>";
       b +=
-        '<div class="fb-head"><span class="smalltag">2회기 시작 전</span><h2>1회기 접수 기록 · 가설 피드백</h2></div>' +
+        '<div class="fb-head"><span class="smalltag">1회기 마무리</span><h2>1회기 접수 기록 · 가설 피드백</h2></div>' +
         mine;
       if (validHypReview(c.hypReview))
         b +=
           hypReviewView(c.hypReview) +
           '<div class="actions">' +
-          btn("start2", "피드백을 확인했어요 · 2회기 시작하기") +
+          btn("start2", "피드백 확인 완료") +
           "</div>";
       else if (hypPending)
         b += '<p class="muted">접수 기록과 1회기 가설을 살펴보고 있어요…</p>';
@@ -1902,7 +1906,7 @@
           "</ul></div>" +
           '<div class="actions">' +
           (connected.live ? btn("retry-hyp", "AI 피드백 다시 받기", true) : "") +
-          btn("start2", "2회기 시작하기") +
+          btn("start2", "점검 완료") +
           "</div>";
     } else if (k === "intake" && intakePending) {
       b += '<p class="muted">접수면접 기록지를 만들고 있어요…</p>';
@@ -2129,9 +2133,17 @@
       save();
       render();
     });
-    // 2회기는 접수 기록·1회기 가설 피드백을 먼저 보고 시작한다.
-    on("resume", () => (n === 2 ? move("hypfb") : first()));
-    on("start2", first);
+    // 1회기를 마치면 피드백 → "다음 시간에 만나요" → 2회기 시작 순서로 진행한다.
+    // (이전 방식으로 피드백 없이 쉬는 중이던 사례는 2회기 시작 전에 피드백을 먼저 본다.)
+    on("resume", () =>
+      n === 2 && !validHypReview(c.hypReview) && !genFailed.has("hyp-" + ci)
+        ? move("hypfb")
+        : first(),
+    );
+    on("start2", () => {
+      justFinished = false;
+      move("pause");
+    });
     on("retry-hyp", () => {
       genFailed.delete("hyp-" + ci);
       render();
@@ -2321,7 +2333,8 @@
       });
       saved.recent = p[0] + " · " + n + "회기";
       archive(caseEntry(c, p, ci, c.history.at(-1)));
-      move(n === 3 ? "done" : "pause");
+      // 1회기는 접수 기록·가설 피드백부터 보여 준다.
+      move(n === 3 ? "done" : n === 1 ? "hypfb" : "pause");
     }
     on("close", () => finish(c.note));
     on("finish", () => {
