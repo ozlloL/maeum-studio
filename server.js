@@ -218,7 +218,7 @@ const microFormat = {
   clients:
     '\n\n[출력 형식 — 반드시 지킬 것]\n서로 다른 가상 내담자 정확히 3명을 JSON 객체로만 반환한다: {"clients":[{"name":"가명","gender":"남 또는 여","profile":"나이 · 직업","topic":"호소 주제 한 줄","client_first":"내담자가 먼저 꺼내는 말","counselor":"상담자의 반응","client_second":"내담자가 이어서 하는 말"}]}. gender는 "남" 또는 "여" 한 글자이고 가명·직업·발화 내용과 일치해야 한다. client_first와 client_second는 반드시 내담자 본인이 자기 경험을 1인칭으로 말하는 문장이고, 상담자에게 질문하거나 상담자처럼 묻지 않는다. counselor는 실제 상담자가 말하듯 짧고 자연스러운 1~2문장이다. 상담자와 내담자 모두 내담자 나이와 상관없이 "~요"로 끝나는 부드러운 해요체를 쓰고, 반말과 "~다"로 끝나는 말("~겠다", "~구나")은 절대 쓰지 않는다. "~습니다"체처럼 딱딱한 말투도 피한다. 수련생은 client_second 다음에 상담자로서 skill 기법으로 응답하게 되므로, 수련생이 할 말을 client_second에 미리 쓰지 않는다. 화자 이름표("내담자:", "상담자:")는 쓰지 않는다. avoid에 있는 인물·주제와 겹치지 않게 한다.',
   feedback:
-    '\n\n[출력 형식 — 반드시 지킬 것]\nJSON 객체로만 반환한다: {"summary":"총평","checks":[{"item":"criteria 항목 문장 그대로","result":"충족 | 부분 충족 | 미충족","comment":"근거 한 문장"}],"examples":[{"scene":"다른 가상 내담자 소개와 마지막 발화","answer":"그 장면의 모범 답안","reason":"충족한 항목과 따라 해 볼 점"},{"scene":"또 다른 가상 내담자 장면","answer":"그 장면의 모범 답안","reason":"충족한 항목과 따라 해 볼 점"}],"emotions":[{"word":"모범 장면의 감정 단어","meaning":"그 장면에서의 뜻"}]}. checks는 criteria의 모든 항목을 같은 순서로 하나씩, result는 "충족", "부분 충족", "미충족" 중 하나. examples는 정확히 2개이고 둘 다 현재 내담자와 다른 장면이다. 현재 장면에 대한 정답이나 수련생 답변을 고친 문장은 어디에도 쓰지 않는다. emotions는 1개 이상. 입력의 answer가 평가할 수련생의 답변이고, checked는 수련생이 스스로 체크한 체크리스트 항목이다.',
+    '\n\n[출력 형식 — 반드시 지킬 것]\nJSON 객체로만 반환한다: {"summary":"총평","checks":[{"item":"criteria 항목 문장 그대로","result":"충족 | 부분 충족 | 미충족","comment":"근거 한 문장"}],"examples":[{"scene":"다른 가상 내담자 소개와 마지막 발화","answer":"그 장면의 모범 답안","reason":"충족한 항목"}],"emotions":[{"word":"모범 장면의 감정 단어","meaning":"그 장면에서의 뜻"}]}. checks는 criteria의 모든 항목을 같은 순서로 하나씩, result는 "충족", "부분 충족", "미충족" 중 하나. examples는 정확히 1개이고 현재 내담자와 다른 장면이다. 현재 장면에 대한 정답이나 수련생 답변을 고친 문장은 어디에도 쓰지 않는다. emotions는 1개 이상. 입력의 answer가 평가할 수련생의 답변이고, checked는 수련생이 스스로 체크한 체크리스트 항목이다.',
   case:
     '\n\n[출력 형식 — 반드시 지킬 것]\nJSON 객체로만 반환한다: {"gender":"남 또는 여","profile":["가명","나이 · 직업","호소 주제 한 줄","1회기 첫 발화","생활 맥락","2회기 시작 발화"],"rows":[["항목명","내용"]]}. gender는 "남" 또는 "여" 한 글자이고 가명·직업·기록 내용과 일치해야 한다. profile은 정확히 문자열 6개이고 두 번째는 "29세 · 회사원(마케팅팀)"처럼 나이와 직업을 " · "로 잇는다. rows는 [항목명, 내용] 쌍의 배열로 성명 / 직업·소속 / 내방 경위 / 주호소 (내담자 표현) / 증상 및 경과 / 성장 배경·가족 / 강점·지지 자원 / 위험성 선별 / 이전 상담 / 복용 약물 / 상담 기대 / 접수자 소견을 이 순서로 모두 포함한다. profile의 발화에는 따옴표를 붙이지 않는다. profile의 두 발화는 내담자가 상담자에게 하는 말이므로 나이와 상관없이 "~요"로 끝나는 해요체로 쓰고 반말이나 "~다"로 끝나는 말은 쓰지 않는다. 성명 칸에는 "박지민 (가명) · 여 · 20세"처럼 이름 뒤에 "(가명)"이라는 글자를 그대로 붙이고 성별과 나이를 잇는다. profile과 rows는 같은 인물이어야 한다.',
   hypothesis:
@@ -444,6 +444,79 @@ async function textClient(context, client) {
   if (!text) throw Error("OpenAI empty response");
   return text;
 }
+// 미시 기술 피드백의 "모범 사례 2 · 슈퍼바이저 피드백"은 Gemini가 만든다.
+// 프롬프트는 config/supervisor-example.md 이고 요청마다 새로 읽는다.
+async function supervisorExample(context) {
+  if (!process.env.GEMINI_API_KEY) return null;
+  const prompt =
+    (
+      await readFile(new URL("./config/supervisor-example.md", import.meta.url), "utf8")
+    ).trim() +
+    (await feedbackRules()) +
+    '\n\n[출력 형식 — 반드시 지킬 것]\nJSON 객체로만 반환한다: {"example":{"scene":"OO(가명, 나이·직업): 그 장면 내담자의 마지막 발화","answer":"그 장면의 모범 상담자 반응","reason":"슈퍼바이저가 건네는 설명 2~3문장"},"emotions":[{"word":"이 모범 장면의 감정 단어","meaning":"그 장면에서의 뜻과 비슷한 감정과의 차이"}]}. emotions는 1~2개.';
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/" +
+      encodeURIComponent(process.env.GEMINI_MODEL || "gemini-2.5-flash") +
+      ":generateContent",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": process.env.GEMINI_API_KEY,
+      },
+      signal: AbortSignal.timeout(90000),
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: prompt }] },
+        contents: [{ role: "user", parts: [{ text: JSON.stringify(context) }] }],
+        generationConfig: { responseMimeType: "application/json" },
+      }),
+    },
+  );
+  if (!response.ok) throw Error("Gemini supervisor " + response.status);
+  const data = await response.json();
+  const text = data.candidates?.[0]?.content?.parts
+    ?.filter((p) => !p.thought)
+    .map((p) => p.text || "")
+    .join("")
+    .trim();
+  const d = JSON.parse(text || "null"),
+    str = (v) => typeof v === "string" && v.trim();
+  if (!str(d?.example?.answer) || !str(d.example.reason) || !str(d.example.scene))
+    throw Error("Gemini supervisor 형식 오류");
+  if (isBanmal(d.example.answer)) throw Error("Gemini supervisor 반말: " + d.example.answer);
+  return d;
+}
+// OpenAI 피드백(모범 사례 1 · AI 피드백)과 Gemini 슈퍼바이저 예시(모범 사례 2)를 합친다.
+async function microFeedback(context) {
+  const [main, sup] = await Promise.all([
+    microCall("feedback", context),
+    (async () => {
+      for (let i = 0; i < 2; i++) {
+        try {
+          return await supervisorExample(context);
+        } catch (e) {
+          console.error("슈퍼바이저 예시 재시도 (" + (i + 1) + "/2):", e.message);
+        }
+      }
+      return null;
+    })(),
+  ]);
+  const d = JSON.parse(main);
+  d.examples = (Array.isArray(d.examples) ? d.examples : [])
+    .slice(0, 1)
+    .map((e) => ({ ...e, source: "ai" }));
+  if (sup) {
+    d.examples.push({ ...sup.example, source: "supervisor" });
+    const words = new Set((d.emotions || []).map((e) => e?.word));
+    d.emotions = [
+      ...(d.emotions || []),
+      ...(Array.isArray(sup.emotions) ? sup.emotions : []).filter(
+        (e) => e?.word && e?.meaning && !words.has(e.word),
+      ),
+    ];
+  }
+  return JSON.stringify(d);
+}
 // 1회기 가설 피드백 형식 확인.
 function checkHypothesis(text) {
   const d = JSON.parse(text),
@@ -512,7 +585,7 @@ const server = http.createServer(async (req, res) => {
     if (!user) {
       res.setHeader(
         "WWW-Authenticate",
-        'Basic realm="Maeum Studio", charset="UTF-8"',
+        'Basic realm="Sangdam Gongbang", charset="UTF-8"',
       );
       return send(res, 401, { error: "로그인이 필요합니다." });
     }
@@ -559,7 +632,9 @@ const server = http.createServer(async (req, res) => {
                 ? await withRetry("case", b.context, checkCase)
                 : b.kind === "hypothesis"
                   ? await withRetry("hypothesis", b.context, checkHypothesis)
-                  : await microCall(b.kind, b.context),
+                  : b.kind === "feedback"
+                    ? await microFeedback(b.context)
+                    : await microCall(b.kind, b.context),
         });
       if (
         path === "/api/dialogue" &&
@@ -612,5 +687,5 @@ const server = http.createServer(async (req, res) => {
 });
 const port = Number(process.env.PORT || 3000);
 server.listen(port, protectedMode ? "0.0.0.0" : "127.0.0.1", () =>
-  console.log("마음상담소 실행 중: http://localhost:" + port),
+  console.log("상담공방 실행 중: http://localhost:" + port),
 );

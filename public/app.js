@@ -358,7 +358,7 @@
     root.innerHTML =
       '<header><nav class="nav"><button class="brand" data-go="home">' +
       icon("house", "#d98578", 36) +
-      "마음상담소</button>" +
+      "상담공방</button>" +
       [
         ["home", "나의 상담실"],
         ["skills", "미시 기술"],
@@ -514,7 +514,7 @@
         : "") +
         (screen !== "cases" ? skillCards() : "") +
         (screen !== "skills" ? caseCards() : "") +
-        "<footer>✦　마음상담소　✦</footer>",
+        "<footer>✦　상담공방　✦</footer>",
     );
     document.querySelectorAll("[data-s]").forEach(
       (b) =>
@@ -834,7 +834,9 @@
       r &&
       str(r.summary) &&
       Array.isArray(r.examples) &&
-      r.examples.length === 2 &&
+      // 슈퍼바이저 예시(Gemini)를 받지 못하면 AI 예시 하나만 올 수 있다.
+      r.examples.length >= 1 &&
+      r.examples.length <= 2 &&
       r.examples.every((e) => e && str(e.answer) && str(e.reason)) &&
       Array.isArray(r.emotions) &&
       r.emotions.length > 0 &&
@@ -902,8 +904,16 @@
       r.examples
         .map(
           (e, i) =>
-            '<div class="sample"><b>모범 사례 ' +
+            '<div class="sample' +
+            (e.source ? " from-" + esc(e.source) : "") +
+            '"><b>모범 사례 ' +
             (i + 1) +
+            // 모범 사례 1은 OpenAI(AI 피드백), 2는 Gemini(슈퍼바이저 피드백)가 만든다.
+            (e.source === "ai"
+              ? ' <span class="sample-src">AI 피드백</span>'
+              : e.source === "supervisor"
+                ? ' <span class="sample-src">슈퍼바이저 피드백</span>'
+                : "") +
             "</b>" +
             (e.scene ? '<p class="sample-scene">' + esc(e.scene) + "</p>" : "") +
             "<p>“" +
@@ -1696,7 +1706,7 @@
     const dates = ["11. 16.", "11. 18.", "11. 19.", "11. 23.", "11. 25."];
     const rows = intakeRows(p, i);
     return (
-      '<article class="intake-sheet"><div class="intake-head"><div><small>마음상담소 · 가상 상담센터</small><h2>접수면접 기록지</h2></div><small>기록번호　26-' +
+      '<article class="intake-sheet"><div class="intake-head"><div><small>상담공방 · 가상 상담센터</small><h2>접수면접 기록지</h2></div><small>기록번호　26-' +
       (1141 + i) +
       "<br>접수일　2026. " +
       dates[i] +

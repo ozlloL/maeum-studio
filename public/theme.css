@@ -749,6 +749,27 @@ textarea {
   color: #725f55;
   font-size: 14px;
 }
+/* 모범 사례 출처 표시: 1 = AI 피드백(OpenAI), 2 = 슈퍼바이저 피드백(Gemini) */
+.sample-src {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+.sample.from-ai {
+  background: #eef1f5;
+}
+.sample.from-ai .sample-src {
+  background: #dbe3ee;
+  color: #3f5471;
+}
+.sample.from-supervisor .sample-src {
+  background: #f3dccf;
+  color: #8a4f38;
+}
 .word-row {
   display: flex;
   flex-wrap: wrap;

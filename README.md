@@ -1,4 +1,4 @@
-# 마음상담소 · 직접 수정하는 배포판
+# 상담공방 · 직접 수정하는 배포판
 
 기존 미니룸, 픽셀 캐릭터 6명, 미시 기술 카드와 손글씨 접수면접 기록지를 포함한 독립 실행 프로젝트입니다. 웹 화면과 서버를 한 번에 실행합니다. 기존 Sites 주소와 별도로 운영할 수 있습니다.
 
@@ -40,6 +40,7 @@ PowerShell이 npm 스크립트를 차단하면 `npm.cmd start`를 사용합니�
 | 축어록 한 편 생성 (OpenAI 키가 없을 때) | 미시 기술 → 기술 선택 → 축어록 선택. Gemini 키가 있으면 처음 열 때 새 축어록이 자동으로 생성됩니다(생성 방식은 config/prompts.json의 transcript). 생성된 내담자–상담자–내담자 발화를 확인하고 초안을 작성합니다. |
 | 사례 개념화 내담자 생성 (OpenAI) | OPENAI_API_KEY가 있으면 다섯 자리 각각을 처음 열 때 참고 사례 25명을 바탕으로 새 내담자와 접수면접 기록지가 만들어집니다. 프롬프트는 config/case-intake.md, 참고 사례는 config/reference-cases.md(미시 기술과 공유)입니다. 1회기 시작 전에는 [새 내담자로 바꾸기]로 다시 만들 수 있습니다. |
 | 2회기 음성 내담자 (OpenAI Realtime) | 내담자 연기·목소리·감정 표현 프롬프트는 config/voice-client.md입니다. 저장하면 다음 입장부터 반영됩니다. 접수면접 기록과 이전 회기 대화 전체가 자동으로 함께 전달됩니다. 목소리는 내담자 성별에 따라 여성 marin, 남성 cedar이며 .env의 OPENAI_VOICE_FEMALE / OPENAI_VOICE_MALE로 바꿀 수 있습니다. |
+| 미시 기술 모범 사례 2개 | 모범 사례 1(AI 피드백)은 OpenAI가 config/micro-feedback.md로, 모범 사례 2(슈퍼바이저 피드백)는 Gemini가 config/supervisor-example.md로 만듭니다. 두 키가 모두 있어야 2개가 나오고, GEMINI_API_KEY가 없거나 실패하면 모범 사례 1만 나옵니다. |
 | 1·3회기 문자 대화 내담자 (OpenAI) | [말 건네기]를 누르면 OpenAI가 내담자로 답합니다. 프롬프트는 config/text-client.md이고, 접수 기록·이전 회기 대화·config/personas.json의 인물별 페르소나가 함께 전달됩니다. 모델은 OPENAI_DIALOGUE_MODEL(없으면 OPENAI_FEEDBACK_MODEL)로 바꿉니다. |
 | 2회기 전 가설 피드백 (OpenAI) | 2회기 시작 전에 접수 기록 활용과 1회기 5P·가설에 대한 피드백이 나옵니다. 프롬프트는 config/hypothesis-feedback.md입니다. |
 | 라이브 대화 시간 | 한 회기당 20분입니다. public/app.js의 LIVE_LIMIT 값으로 바꿉니다. |
