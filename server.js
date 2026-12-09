@@ -77,7 +77,7 @@ const feedbackRules = async () =>
   "\n\n" +
   (await readFile(new URL("./config/feedback-rules.md", import.meta.url), "utf8")).trim();
 async function gemini(kind, context) {
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
   const jsonMode = ["intake", "transcript", "feedback"].includes(kind);
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" +
@@ -456,7 +456,7 @@ async function supervisorExample(context) {
     '\n\n[출력 형식 — 반드시 지킬 것]\nJSON 객체로만 반환한다: {"example":{"scene":"OO(가명, 나이·직업): 그 장면 내담자의 마지막 발화","answer":"그 장면의 모범 상담자 반응","reason":"슈퍼바이저가 건네는 설명 2~3문장"},"emotions":[{"word":"이 모범 장면의 감정 단어","meaning":"그 장면에서의 뜻과 비슷한 감정과의 차이"}]}. emotions는 1~2개.';
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" +
-      encodeURIComponent(process.env.GEMINI_MODEL || "gemini-2.5-flash") +
+      encodeURIComponent(process.env.GEMINI_MODEL || "gemini-4-hydrogen") +
       ":generateContent",
     {
       method: "POST",
