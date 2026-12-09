@@ -983,7 +983,12 @@
                 '" data-ex="' +
                 j +
                 '"><span class="talk-bubble">' +
-                esc(c ? c.turns[0] : s[5][j][0]) +
+                // 카드의 말풍선은 들어갔을 때 나오는 첫 내담자 말과 같아야 한다.
+                esc(
+                  c
+                    ? c.turns[0]
+                    : saved.micro?.[si + "-" + j]?.turns?.[0] || scenes[si][j][0],
+                ) +
                 '</span><img class="talk-person" src="/person' +
                 (c ? set.imgs[j] : (si + j) % 5) +
                 '.png" alt=""><span class="talk-foot"><b>' +
@@ -1103,9 +1108,12 @@
             ]
           : [scene[0], scene[1], v[0]]);
     const genId = si + "-" + ex,
+      // OpenAI 내담자 세트를 쓰는 환경에서는 여기서 따로 축어록을 만들지 않는다
+      // (세트 생성이 실패했을 때 카드와 다른 대화가 새로 생기는 것을 막는다).
       generating =
         stage === "draft" &&
         connected.gemini &&
+        !connected.live &&
         !x.turns &&
         !x.draft &&
         !genFailed.has(genId);
@@ -1225,8 +1233,11 @@
               category: pick?.category || "",
               topic: pick?.topic || "",
               seed: [scene[0], scene[1], v[0]],
+              // 카드에 보였던 첫 내담자 말로 대화를 시작한다.
+              first: scene[0],
             }),
           );
+          if (Array.isArray(data.turns)) data.turns[0] = scene[0];
           if (
             !Array.isArray(data.turns) ||
             data.turns.length !== 3 ||

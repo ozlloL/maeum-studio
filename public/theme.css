@@ -1007,16 +1007,23 @@ textarea {
   border-bottom: 2px solid #a38b75;
   transform: translateX(-50%) rotate(45deg);
 }
+/* 말풍선은 카드 위에 붙이고, 이미지와 이름 줄은 카드 아래에 붙여
+   세 카드의 이미지·이름이 같은 높이에 오게 한다. */
 .talk-person {
   height: 130px;
-  margin-top: 14px;
+  margin-top: auto;
+  padding-top: 14px;
+  box-sizing: content-box;
   image-rendering: pixelated;
 }
 .talk-foot {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-end;
   align-self: stretch;
+  /* 직업 설명이 두 줄이 되어도 이름 줄 높이가 같도록 */
+  box-sizing: border-box;
+  min-height: 58px;
   margin: 0 -14px;
   padding: 10px 14px;
   background: #fffaf2;
@@ -1053,6 +1060,7 @@ textarea {
   display: block;
   width: 70px;
   background: #e9dccb;
+  padding-top: 0;
   border-radius: 35px 35px 6px 6px;
 }
 @keyframes talk-wait {
@@ -1060,9 +1068,15 @@ textarea {
     opacity: 0.55;
   }
 }
+.talk-foot b,
+.talk-foot em {
+  flex-shrink: 0;
+  line-height: 1.4;
+}
 .talk-foot small {
   flex: 1;
   margin-left: 8px;
+  line-height: 1.4;
   color: #8a6f5c;
   font-size: 12.5px;
 }
